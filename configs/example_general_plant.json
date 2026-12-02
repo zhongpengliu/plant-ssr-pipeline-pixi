@@ -1,0 +1,149 @@
+{
+  "project": {
+    "name": "plant_ssr",
+    "marker_prefix": "SSR",
+    "species_label": "any_plant",
+    "output_dir": "results",
+    "threads": 4
+  },
+  "inputs": {
+    "fasta": "path/to/genome.fa",
+    "gff": null,
+    "te_annotation": null,
+    "te_annotation_format": "auto",
+    "existing_misa": null,
+    "existing_ssr_table": null
+  },
+  "genome": {
+    "chromosome_names": null,
+    "chromosome_name_regex": null,
+    "unplaced_name_regex": "(?i)(unplaced|unanchored|chrun|chr00|random|contig|scaffold|super[_\\s-]?scaffold|unknown|utg|tig\\d)",
+    "min_chromosome_length": 1000000,
+    "gene_features": [
+      "gene",
+      "ncRNA_gene",
+      "pseudogene"
+    ],
+    "gene_feature_fallback": [
+      "mRNA",
+      "transcript",
+      "CDS"
+    ],
+    "strict_gff": false
+  },
+  "ssr": {
+    "min_repeats": {
+      "2": 6,
+      "3": 5,
+      "4": 5,
+      "5": 5,
+      "6": 5
+    },
+    "max_motif_length": 6,
+    "compound_gap": 100,
+    "exclude_mononucleotide": true
+  },
+  "filter": {
+    "flank_bp": 150,
+    "allowed_motif_lengths": [
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "design_min_repeats": {
+      "2": 6,
+      "3": 5,
+      "4": 5,
+      "5": 5,
+      "6": 5
+    },
+    "require_perfect": true,
+    "exclude_flank_N": true,
+    "exclude_flank_softmask": false,
+    "exclude_flank_te": true,
+    "exclude_flank_other_ssr": true,
+    "min_flank_3mer_diversity": 18,
+    "max_flank_homopolymer": 8,
+    "max_softmask_fraction_flank": 1.0
+  },
+  "sample": {
+    "target_loci": 8000,
+    "bins_per_chromosome": 100,
+    "bins_per_unplaced": 1,
+    "max_per_bin": 8,
+    "genic_target_fraction": 0.55,
+    "prefer_motif_lengths": [
+      3,
+      4
+    ]
+  },
+  "primers": {
+    "num_return": 5,
+    "max_pairs_per_locus_for_specificity": 2,
+    "size_opt": 20,
+    "size_min": 18,
+    "size_max": 24,
+    "tm_opt": 60,
+    "tm_min": 57,
+    "tm_max": 62,
+    "tm_diff_max": 1.0,
+    "gc_min": 40,
+    "gc_max": 60,
+    "product_min": 130,
+    "product_max": 280,
+    "max_poly_x": 4,
+    "max_hairpin_th": 35,
+    "max_dimer_th": 35,
+    "salt_monovalent": 50,
+    "salt_divalent": 1.5,
+    "dntp": 0.6,
+    "dna_conc": 50,
+    "lowercase_masking": true,
+    "require_3prime_gc": false
+  },
+  "specificity": {
+    "method": "auto",
+    "small_genome_threshold_bp": 1000000000,
+    "max_group_bp": 700000000,
+    "k": 13,
+    "product_min": 50,
+    "product_max": 1000,
+    "min_binding_tm": 40,
+    "mismatch": 1,
+    "mis_start": 3,
+    "mis_end": 13,
+    "batch_size": 100,
+    "mfeprimer_exe": "mfeprimer",
+    "blastn_exe": "blastn",
+    "makeblastdb_exe": "makeblastdb",
+    "builtin_max_mismatches": 0,
+    "builtin_require_3prime_exact": 2,
+    "kmer_prescreen": true,
+    "kmer_prescreen_k": 13,
+    "submit_slurm": false
+  },
+  "slurm": {
+    "enabled": false,
+    "partition": "",
+    "account": "",
+    "cpus": 4,
+    "mem": "128G",
+    "time": "12:00:00",
+    "array_max_parallel": 4,
+    "job_name": "plant_ssr_spec",
+    "sbatch_exe": "sbatch",
+    "python_exe": "python3",
+    "extra_directives": []
+  },
+  "score": {
+    "min_spacing_bp": "auto",
+    "tier2_limit": 200,
+    "panel_96": 96,
+    "custom_panel_size": null,
+    "gene_bonus": 2.0,
+    "require_unique_locus": true,
+    "include_unplaced_in_panel": false
+  }
+}

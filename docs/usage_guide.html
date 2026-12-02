@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>植物全基因组 SSR 标记开发流程 · 使用指南</title>
+<style>
+:root {
+  --bg: #f3efe6;
+  --bg-elev: #fffdf8;
+  --ink: #1c1917;
+  --muted: #57534e;
+  --faint: #7c756b;
+  --line: #e4dccf;
+  --accent: #0f766e;
+  --accent-soft: #ccfbf1;
+  --accent-ink: #115e59;
+  --sidebar: #142422;
+  --sidebar-ink: #d6ebe6;
+  --sidebar-dim: #8aa8a3;
+  --sidebar-w: 248px;
+  --shadow: 0 1px 2px rgba(28,25,23,.06), 0 8px 24px rgba(28,25,23,.05);
+  --s01: #1d4e89;
+  --s02: #b45309;
+  --s03: #6d28d9;
+  --s04: #be123c;
+  --s05: #0e7490;
+  --s06: #15803d;
+  --s07: #44403c;
+  --ok: #166534;
+  --warn: #92400e;
+  --danger: #9f1239;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 1.2rem; }
+body {
+  margin: 0;
+  font-family: "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  line-height: 1.65;
+  font-size: 16px;
+}
+a { color: var(--accent-ink); }
+code, kbd, pre, .tree, .mono {
+  font-family: "Noto Sans Mono CJK SC", "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+}
+code, kbd {
+  font-size: .875em;
+  background: #efe8db;
+  border-radius: 4px;
+  padding: .1em .35em;
+  color: #1c1917;
+}
+pre code { background: none; padding: 0; font-size: inherit; color: inherit; }
+.layout { display: flex; min-height: 100vh; }
+.sidebar {
+  position: sticky; top: 0; align-self: flex-start;
+  width: var(--sidebar-w); height: 100vh;
+  background: var(--sidebar); color: var(--sidebar-ink);
+  overflow-y: auto; flex-shrink: 0;
+  padding: 1.25rem 0 2rem;
+}
+.brand { padding: 0 1.15rem 1rem; border-bottom: 1px solid #2a3f3c; }
+.brand .kicker { font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--sidebar-dim); margin: 0 0 .35rem; }
+.brand h1 { font-size: 1.05rem; margin: 0; font-weight: 700; line-height: 1.35; color: #f4fffb; }
+.brand p { margin: .45rem 0 0; font-size: .78rem; color: var(--sidebar-dim); line-height: 1.45; }
+.nav { display: flex; flex-direction: column; padding: .85rem .55rem 0; gap: 2px; }
+.nav a {
+  color: var(--sidebar-ink); text-decoration: none;
+  padding: .38rem .7rem; border-radius: 8px; font-size: .86rem;
+  border-left: 3px solid transparent;
+}
+.nav a:hover, .nav a:focus { background: #1e3532; }
+.nav a.active { background: #1e3532; border-left-color: #5eead4; color: #fff; }
+.nav .sec { margin: .7rem .7rem .25rem; font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--sidebar-dim); }
+.main { flex: 1; min-width: 0; padding: 2rem 2.2rem 4rem; }
+.wrap { max-width: 920px; margin: 0 auto; }
+.hero {
+  background: var(--bg-elev); border: 1px solid var(--line); border-radius: 16px;
+  padding: 1.6rem 1.7rem 1.4rem; box-shadow: var(--shadow); margin-bottom: 1.6rem;
+}
+.hero h2 { margin: 0 0 .6rem; font-size: 1.85rem; letter-spacing: -.02em; }
+.hero .lead { margin: 0; color: var(--muted); font-size: 1.02rem; }
+.hero .pills { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1rem; }
+.pill {
+  display: inline-flex; align-items: center; gap: .3rem;
+  border-radius: 999px; padding: .15rem .65rem; font-size: .78rem; font-weight: 600;
+  background: var(--accent-soft); color: var(--accent-ink);
+}
+h2.sec-title, #overview { scroll-margin-top: .8rem; }
+h2.sec-title { font-size: 1.45rem; margin: 2.3rem 0 .9rem; letter-spacing: -.02em; }
+h3 { font-size: 1.08rem; margin: 1.15rem 0 .5rem; }
+p { margin: .5rem 0 .75rem; }
+.card {
+  background: var(--bg-elev); border: 1px solid var(--line); border-radius: 14px;
+  padding: 1.15rem 1.25rem 1.2rem; margin: 0 0 1rem; box-shadow: var(--shadow);
+}
+.card.stage { border-left: 5px solid var(--stage, var(--accent)); }
+.stage-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem .75rem; margin-bottom: .35rem; }
+.badge {
+  display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .04em;
+  padding: .18rem .55rem; border-radius: 999px; color: #fff; background: var(--stage, var(--accent));
+}
+.s01 { --stage: var(--s01); } .s02 { --stage: var(--s02); } .s03 { --stage: var(--s03); }
+.s04 { --stage: var(--s04); } .s05 { --stage: var(--s05); } .s06 { --stage: var(--s06); }
+.s07 { --stage: var(--s07); }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: .85rem; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .85rem; }
+.io { border-radius: 10px; padding: .85rem 1rem; background: #f8f4ec; border: 1px solid var(--line); }
+.io h4 { margin: 0 0 .4rem; font-size: .86rem; letter-spacing: .04em; }
+.io.in h4 { color: #1e40af; }
+.io.out h4 { color: #166534; }
+.io.proc h4 { color: #9a3412; }
+.io ul { margin: .2rem 0 0; padding-left: 1.1rem; }
+.io li { margin: .2rem 0; font-size: .92rem; }
+.cmd {
+  position: relative; background: #142422; color: #e7fff8; border-radius: 10px;
+  padding: .9rem 2.6rem .9rem 1rem; overflow-x: auto; margin: .55rem 0 0;
+}
+.cmd pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: .82rem; line-height: 1.55; }
+.copy {
+  position: absolute; top: .45rem; right: .45rem;
+  background: #1f3d39; color: #ccfbf1; border: 1px solid #2d5a54;
+  border-radius: 6px; font-size: .72rem; padding: .2rem .45rem; cursor: pointer;
+  font-family: inherit;
+}
+.copy:hover { background: #26514c; }
+.copy.done { background: #166534; border-color: #166534; color: #fff; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; background: var(--bg-elev); }
+th, td { text-align: left; vertical-align: top; padding: .5rem .6rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+th { background: #efe8db; font-weight: 650; font-size: .82rem; }
+table th:first-child, table td:first-child { white-space: nowrap; overflow-wrap: normal; }
+table td:first-child code { word-break: normal; white-space: nowrap; }
+table code { word-break: break-word; overflow-wrap: anywhere; }
+tr:last-child td { border-bottom: 0; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; margin: .6rem 0 1rem; }
+details.box {
+  background: var(--bg-elev); border: 1px solid var(--line); border-radius: 10px;
+  padding: 0; margin: .55rem 0;
+}
+details.box > summary {
+  cursor: pointer; padding: .65rem .9rem; font-weight: 650; list-style: none;
+}
+details.box > summary::-webkit-details-marker { display: none; }
+details.box > summary::before { content: "▸ "; color: var(--accent); }
+details.box[open] > summary::before { content: "▾ "; }
+details.box .inner { padding: 0 1rem 1rem; }
+.flow { display: flex; flex-direction: column; gap: 0; margin: .8rem 0 1.2rem; }
+.flow-row {
+  display: grid; grid-template-columns: 7.2rem 1.2rem 1fr;
+  gap: .2rem .55rem; align-items: stretch;
+}
+.flow-stage {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  color: #fff; font-weight: 700; font-size: .8rem; border-radius: 10px; padding: .55rem .4rem;
+  background: var(--stage); min-height: 3.2rem;
+}
+.flow-arrow { display: flex; align-items: center; justify-content: center; color: var(--faint); font-size: 1.1rem; }
+.flow-io { background: var(--bg-elev); border: 1px solid var(--line); border-radius: 10px; padding: .55rem .75rem; font-size: .86rem; }
+.flow-io strong { display: block; font-size: .75rem; color: var(--faint); font-weight: 650; letter-spacing: .03em; margin-bottom: .15rem; }
+.note, .warn, .tip {
+  border-radius: 10px; padding: .75rem .95rem; margin: .7rem 0; font-size: .92rem;
+  border: 1px solid;
+}
+.note { background: #ecfeff; border-color: #a5f3fc; color: #155e75; }
+.warn { background: #fff7ed; border-color: #fdba74; color: #9a3412; }
+.tip { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+.tree { background: #142422; color: #d9f5ee; border-radius: 12px; padding: 1rem 1.1rem; font-size: .8rem; line-height: 1.55; overflow-x: auto; white-space: pre; }
+.fig { margin: 1rem 0 1.2rem; text-align: center; }
+.fig img { max-width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: #fff; box-shadow: var(--shadow); }
+.fig figcaption { color: var(--faint); font-size: .82rem; margin-top: .45rem; }
+.fig-frame {
+  max-height: 36rem; overflow: auto; border: 1px solid var(--line);
+  border-radius: 12px; background: #fff; box-shadow: var(--shadow);
+}
+.fig-frame img { border: 0; border-radius: 0; box-shadow: none; display: block; width: 100%; height: auto; }
+.cols { font-size: .86rem; }
+.cols dt { font-weight: 650; margin-top: .45rem; }
+.cols dt code { font-weight: 650; }
+.cols dd { margin: .1rem 0 .2rem 0; color: var(--muted); }
+footer.page { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--faint); font-size: .82rem; }
+@media (max-width: 960px) {
+  .layout { display: block; }
+  .sidebar { position: relative; width: 100%; height: auto; }
+  .nav { flex-direction: row; flex-wrap: wrap; padding-bottom: .6rem; }
+  .nav .sec { flex: 1 0 100%; margin: .55rem .7rem .1rem; }
+  .nav a { flex: 0 1 auto; }
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .flow-row { grid-template-columns: 5.4rem 1fr; }
+  .flow-arrow { display: none; }
+  .main { padding: 1.2rem 1rem 3rem; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar" id="sidebar">
+  <div class="brand">
+    <p class="kicker">plant-ssr-pipeline-pixi</p>
+    <h1>使用流程指南</h1>
+    <p>输入 · 输出 · 01–07 逐层逻辑</p>
+  </div>
+  <nav class="nav" id="nav">
+    <div class="sec">开始</div>
+    <a href="#overview">概览与快速开始</a>
+    <a href="#templates">配置模板对比</a>
+    <a href="#io">总输入与总输出</a>
+    <a href="#flow">数据流向总览</a>
+    <div class="sec">七个阶段</div>
+    <a href="#s01">01 基因组质控</a>
+    <a href="#s02">02 SSR 识别</a>
+    <a href="#s03">03 预筛与抽样</a>
+    <a href="#s04">04 引物设计</a>
+    <a href="#s05">05 特异性检查</a>
+    <a href="#s06">06 评分与选板</a>
+    <a href="#s07">07 总结报告</a>
+    <div class="sec">下游</div>
+    <a href="#wetlab">选板与湿实验</a>
+    <a href="#faq">常见问题与排错</a>
+  </nav>
+</aside>
+<main class="main">
+<div class="wrap">
+
+<section class="hero" id="overview">
+  <h2>植物全基因组 SSR 标记开发 · 使用指南</h2>
+  <p class="lead">本页对应仓库 <code>zhongpengliu/plant-ssr-pipeline-pixi</code> 的实际代码（pixi 优先安装与运行）：所有文件名、命令行参数、配置项和表头都来自 <code>run_pipeline.py</code>、七个阶段脚本与 <code>plant_ssr/</code> 模块，没有另行发明的接口。</p>
+  <div class="pills">
+    <span class="pill">单文件 · 可离线打开</span>
+    <span class="pill">配置驱动 JSON</span>
+    <span class="pill">阶段 01–07</span>
+    <span class="pill">不绑定单一物种</span>
+  </div>
+</section>
+
+<figure class="fig">
+  <div class="fig-frame">
+    <img src="plant_ssr_workflow.png" alt="植物全基因组 SSR 标记开发与优化通用流程图">
+  </div>
+  <figcaption>总流程示意（与仓库 <code>docs/plant_ssr_workflow.png</code> 相同）。框内可滚动查看全图；也可直接打开该 PNG。</figcaption>
+</figure>
+
+<h2 class="sec-title">概览与快速开始</h2>
+<div class="card">
+  <h3>流程在做什么</h3>
+  <p>从一份植物基因组 FASTA（可选 GFF3/GTF 与 TE 注释）出发，识别 SSR、预筛并分层抽样、用 Primer3 设计多候选引物、做全基因组电子 PCR、按多维评分去重叠选板，最后写出中文 <code>SUMMARY_REPORT.md</code>。七个阶段的目录名固定为：</p>
+  <p><code>01_prepare</code> → <code>02_ssr</code> → <code>03_sample</code> → <code>04_design</code> → <code>05_specificity</code> → <code>06_panels</code> → <code>07_report</code></p>
+  <p>01–06 在目录中已有 <code>_COMPLETE.json</code> 时会自动跳过；不完整的阶段目录默认拒绝覆盖，需加 <code>--force</code> 或更换 <code>project.output_dir</code>。阶段 07 每次都会重写报告。</p>
+
+  <h3>环境安装（pixi）</h3>
+  <p>本仓库以 <code>pixi</code> 为默认环境。需要 Python 3.10–3.12。引物设计与评分依赖 <code>primer3-py</code>（由 <code>pixi.toml</code> 的 <code>[pypi-dependencies]</code> 安装，版本 <code>&gt;=2.0.0</code>）。可选工具：<code>mfeprimer</code>（大基因组电子 PCR）、Slurm；<code>blast</code> / <code>bedtools</code> 可用 <code>pixi install -e full</code> 安装，但默认流程并不调用它们。</p>
+  <div class="cmd" data-copy="curl -fsSL https://pixi.sh/install.sh | bash
+pixi install
+pixi run test"><button type="button" class="copy">复制</button><pre><code>curl -fsSL https://pixi.sh/install.sh | bash
+pixi install
+pixi run test</code></pre></div>
+
+  <h3>准备配置</h3>
+  <p>复制一份模板，把 <code>inputs.fasta</code>（必填）、可选的 <code>inputs.gff</code> / <code>inputs.te_annotation</code>、<code>project.marker_prefix</code> 和 <code>project.output_dir</code> 改成自己的路径与前缀。</p>
+  <div class="cmd" data-copy="cp configs/example_general_plant.json my_species.json"><button type="button" class="copy">复制</button><pre><code>cp configs/example_general_plant.json my_species.json</code></pre></div>
+  <p>输入路径若写成相对路径，会按<strong>配置文件所在目录</strong>解析；<code>project.output_dir</code> 若是相对路径，则按<strong>当前工作目录</strong>解析。日志默认写到输出目录下的 <code>pipeline.log</code>。</p>
+
+  <h3>一键运行</h3>
+  <div class="cmd" data-copy="pixi run run --config my_species.json --stages all"><button type="button" class="copy">复制</button><pre><code>pixi run run --config my_species.json --stages all</code></pre></div>
+  <p>第一个 <code>run</code> 是 pixi 的子命令，第二个 <code>run</code> 是 <code>pixi.toml</code> 里的任务（实际执行 <code>python run_pipeline.py</code>）。</p>
+  <p><code>run_pipeline.py</code> 的参数：<code>--config</code>（必填）、<code>--stages</code>（默认 <code>all</code>，也可写成 <code>01,02,03</code>）、<code>--force</code>、<code>--output</code>（覆盖 <code>output_dir</code>）、<code>--threads</code>、<code>--fasta</code>、<code>--gff</code>（空字符串表示不用注释）、<code>--primers</code>（直接对已有引物表跑 06/07）。若提供了 <code>--primers</code> 且 <code>--stages</code> 仍为 <code>all</code>，会自动只跑 06 和 07。</p>
+
+  <h3>分阶段运行</h3>
+  <div class="cmd" data-copy="pixi run python scripts/01_prepare_genome.py --config my_species.json
+pixi run python scripts/02_find_ssrs.py --config my_species.json
+pixi run python scripts/03_filter_and_sample.py --config my_species.json
+pixi run python scripts/04_design_primers.py --config my_species.json
+pixi run python scripts/05_check_specificity.py --config my_species.json
+pixi run python scripts/06_score_and_select.py --config my_species.json
+pixi run python scripts/07_report.py --config my_species.json"><button type="button" class="copy">复制</button><pre><code>pixi run python scripts/01_prepare_genome.py --config my_species.json
+pixi run python scripts/02_find_ssrs.py --config my_species.json
+pixi run python scripts/03_filter_and_sample.py --config my_species.json
+pixi run python scripts/04_design_primers.py --config my_species.json
+pixi run python scripts/05_check_specificity.py --config my_species.json
+pixi run python scripts/06_score_and_select.py --config my_species.json
+pixi run python scripts/07_report.py --config my_species.json</code></pre></div>
+  <p>各阶段脚本共同支持 <code>--config</code>、<code>--force</code>、<code>--output</code>。只有 <code>scripts/06_score_and_select.py</code> 额外支持 <code>--primers</code>。</p>
+</div>
+
+<h2 class="sec-title" id="templates">三套配置模板对比</h2>
+<div class="card">
+  <p>模板只是起点，未写出的键会填入 <code>plant_ssr/config.py</code> 中的默认值。下表只列出三份示例里<strong>彼此不同</strong>的项。</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>配置项</th>
+          <th>通用植物<br><code>configs/example_general_plant.json</code></th>
+          <th>水稻级小基因组<br><code>configs/rice_small_genome_example.json</code></th>
+          <th>黑麦冬级大基因组<br><code>configs/ophiopogon_example.json</code></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>project.name</code></td><td><code>plant_ssr</code></td><td><code>rice_ssr_example</code></td><td><code>ophiopogon_planiscapus_ssr</code></td></tr>
+        <tr><td><code>project.marker_prefix</code></td><td><code>SSR</code></td><td><code>OsSSR</code></td><td><code>OPL</code></td></tr>
+        <tr><td><code>project.output_dir</code></td><td><code>results</code></td><td><code>results_rice</code></td><td><code>results_opl</code></td></tr>
+        <tr><td><code>inputs.fasta</code> / <code>gff</code></td><td><code>path/to/genome.fa</code>；GFF 为 <code>null</code></td><td><code>path/to/Oryza_sativa.fa</code> 与 <code>.gff3</code></td><td><code>/path/to/Ophiopogon_planiscapus.fa</code> 与 <code>.gff3</code></td></tr>
+        <tr><td><code>genome.chromosome_name_regex</code></td><td><code>null</code>（用内置植物染色体模式）</td><td>匹配 <code>chr1</code> / <code>1</code> 这类水稻编号（详见模板）</td><td><code>^chr\d+$</code></td></tr>
+        <tr><td><code>genome.min_chromosome_length</code></td><td>1,000,000</td><td>100,000</td><td>1,000,000</td></tr>
+        <tr><td><code>filter.design_min_repeats</code>（2 / 3 / 4 nt）</td><td>6 / 5 / 5</td><td>10 / 7 / 5</td><td>12 / 8 / 6</td></tr>
+        <tr><td><code>sample.target_loci</code></td><td>8,000</td><td>4,000</td><td>8,000</td></tr>
+        <tr><td><code>score.min_spacing_bp</code></td><td><code>auto</code></td><td>500,000</td><td>2,000,000</td></tr>
+        <tr><td><code>slurm.enabled</code></td><td><code>false</code></td><td><code>false</code></td><td><code>true</code>（分区 <code>normal</code>）</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><code>score.min_spacing_bp</code> 设为 <code>"auto"</code> 时，由基因组大小决定默认间距：&lt;200 Mb → 100 kb；&lt;800 Mb → 500 kb；&lt;2 Gb → 1 Mb；≥2 Gb → 2 Mb。若序列中位长 &lt; 5 Mb，再按中位长 / 20 缩小（下限 10 kb），避免小测试基因组被大间距掏空。</p>
+</div>
+
+<h2 class="sec-title" id="io">总输入与总输出</h2>
+<div class="card">
+  <h3>输入文件（写在配置的 <code>inputs.*</code>）</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>配置键</th><th>必需</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td><code>inputs.fasta</code></td><td>必需</td><td>基因组 FASTA，可为 <code>.gz</code>。大基因组的 gzip 会整份载入内存，建议先解压。输出目录会写一份 sidecar <code>.fai</code>。</td></tr>
+        <tr><td><code>inputs.gff</code></td><td>可选</td><td>GFF3/GTF，可 <code>.gz</code>。设为 <code>null</code> 或不提供时继续运行，位点的 <code>gene_region</code> 记为 <code>no_annotation</code>。</td></tr>
+        <tr><td><code>inputs.te_annotation</code></td><td>可选</td><td>TE / 重复注释，BED 或 EDTA/RepeatMasker 风格 GFF；格式由 <code>te_annotation_format</code>（默认 <code>auto</code>）判断。</td></tr>
+        <tr><td><code>inputs.existing_ssr_table</code></td><td>可选</td><td>若提供，阶段 02 直接导入已有位点表（优先于 MISA 与内置扫描）。</td></tr>
+        <tr><td><code>inputs.existing_misa</code></td><td>可选</td><td>已有 MISA 结果文件或目录；仅在未提供 <code>existing_ssr_table</code> 时使用。</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>完整输出目录树</h3>
+  <p>以下以 <code>project.output_dir</code> 为根。每个阶段成功结束后会在该阶段目录写入 <code>_COMPLETE.json</code>（阶段 05 若进入 Slurm 待提交状态则不写，以便稍后继续）。</p>
+  <div class="tree">&lt;output_dir&gt;/
+  pipeline.log
+  SUMMARY_REPORT.md
+  01_prepare/
+    &lt;fasta 文件名&gt;.fai
+    sequences.tsv
+    genome_stats.json
+    classification.json
+    annotation_meta.json
+    provenance.json
+    gene_regions.bed          # 仅当提供了 GFF
+    te_regions.bed            # 仅当提供了 TE 注释
+    _COMPLETE.json
+  02_ssr/
+    all_ssr_loci.tsv
+    ssr_statistics.json
+    _COMPLETE.json
+  03_sample/
+    prefilter_passed.tsv
+    sampled_loci.tsv
+    sample_summary.json
+    _COMPLETE.json
+  04_design/
+    primer3_parameters.json
+    designed_all_pairs.tsv
+    designed_for_specificity.tsv
+    design_failed.tsv
+    specificity_pairs.tsv     # 无表头，供电子 PCR 使用
+    design_summary.json
+    _COMPLETE.json
+  05_specificity/
+    group_manifest.tsv
+    group_plan.json
+    specificity_audit.tsv
+    final_specific_primers.tsv
+    specificity_summary.json
+    groups/                   # 本地 MFEprimer 逐组结果
+    run_mfe_array.sbatch      # 仅当启用 Slurm 路径
+    pending.json              # 仅当生成了待提交脚本
+    _COMPLETE.json
+  06_panels/
+    all_scored.tsv
+    unique_scored.tsv
+    panel_tier1_strict.tsv
+    panel_tier2_balanced.tsv
+    panel_96well_ready.tsv
+    panel_custom.tsv          # 仅当 score.custom_panel_size 有值
+    validation.json
+    _COMPLETE.json
+  07_report/
+    SUMMARY_REPORT.md
+    _COMPLETE.json</div>
+</div>
+
+<h2 class="sec-title" id="flow">数据流向总览</h2>
+<div class="card">
+  <p>每一行的“喂给下一步”是代码里真实读取的文件。阶段 06 在找不到更优表时会沿列表回退。</p>
+  <div class="flow">
+    <div class="flow-row"><div class="flow-stage s01">01_prepare</div><div class="flow-arrow">↓</div><div class="flow-io"><strong>产出，供 02–06 共用</strong>sidecar <code>.fai</code>、<code>classification.json</code>、<code>genome_stats.json</code>、可选 <code>gene_regions.bed</code> / <code>te_regions.bed</code></div></div>
+    <div class="flow-row"><div class="flow-stage s02">02_ssr</div><div class="flow-arrow">↓</div><div class="flow-io"><strong>读 01，写出</strong><code>all_ssr_loci.tsv</code> → 阶段 03</div></div>
+    <div class="flow-row"><div class="flow-stage s03">03_sample</div><div class="flow-arrow">↓</div><div class="flow-io"><strong>读</strong> <code>02_ssr/all_ssr_loci.tsv</code><br><strong>写出</strong> <code>prefilter_passed.tsv</code>、<code>sampled_loci.tsv</code> → 阶段 04</div></div>
+    <div class="flow-row"><div class="flow-stage s04">04_design</div><div class="flow-arrow">↓</div><div class="flow-io"><strong>读</strong> <code>03_sample/sampled_loci.tsv</code><br><strong>写出</strong> <code>designed_all_pairs.tsv</code>、<code>designed_for_specificity.tsv</code>、<code>specificity_pairs.tsv</code> → 阶段 05</div></div>
+    <div class="flow-row"><div class="flow-stage s05">05_specificity</div><div class="flow-arrow">↓</div><div class="flow-io"><strong>读</strong> <code>04_design/designed_for_specificity.tsv</code> 与 <code>specificity_pairs.tsv</code><br><strong>写出</strong> <code>final_specific_primers.tsv</code>、<code>specificity_audit.tsv</code> → 阶段 06</div></div>
+    <div class="flow-row"><div class="flow-stage s06">06_panels</div><div class="flow-arrow">↓</div><div class="flow-io"><strong>默认按此顺序取第一张存在的表：</strong><code>final_specific_primers.tsv</code> → <code>specificity_audit.tsv</code> → <code>designed_for_specificity.tsv</code> → <code>designed_all_pairs.tsv</code>（或 <code>--primers</code>）<br><strong>写出</strong> 三套面板与 <code>validation.json</code></div></div>
+    <div class="flow-row"><div class="flow-stage s07">07_report</div><div class="flow-arrow">↓</div><div class="flow-io"><strong>汇总 01–06 的 JSON/统计，写出</strong> 根目录与 <code>07_report/SUMMARY_REPORT.md</code></div></div>
+  </div>
+</div>
+
+<!-- ===== 01 ===== -->
+<h2 class="sec-title" id="s01">阶段 01 · 准备并质控基因组</h2>
+<div class="card stage s01">
+  <div class="stage-head"><span class="badge">01_prepare</span><strong>scripts/01_prepare_genome.py</strong></div>
+  <p><strong>目标：</strong>核对 FASTA、建立随机访问索引、给每条序列分类（染色体 / 主 scaffold / 未锚定），并在有注释时整理基因区与 TE 区间，写入输入文件的 SHA-256 溯源。</p>
+  <div class="grid-2">
+    <div class="io in"><h4>📥 本阶段输入</h4>
+      <ul>
+        <li><code>inputs.fasta</code>（必需，文件必须存在）</li>
+        <li><code>inputs.gff</code>（可选）</li>
+        <li><code>inputs.te_annotation</code> 与 <code>te_annotation_format</code></li>
+        <li><code>genome.*</code>：<code>chromosome_names</code>、<code>chromosome_name_regex</code>、<code>unplaced_name_regex</code>、<code>min_chromosome_length</code>、<code>gene_features</code>、<code>gene_feature_fallback</code>、<code>strict_gff</code></li>
+      </ul>
+    </div>
+    <div class="io out"><h4>📤 本阶段输出</h4>
+      <ul>
+        <li><code>01_prepare/&lt;fasta名&gt;.fai</code> sidecar 索引</li>
+        <li><code>sequences.tsv</code>、<code>genome_stats.json</code>、<code>classification.json</code></li>
+        <li><code>annotation_meta.json</code>、<code>provenance.json</code></li>
+        <li>若有 GFF：<code>gene_regions.bed</code>；若有 TE：<code>te_regions.bed</code></li>
+        <li><code>_COMPLETE.json</code></li>
+      </ul>
+    </div>
+  </div>
+  <div class="io proc" style="margin-top:.85rem"><h4>⚙️ 内部处理</h4>
+    <ul>
+      <li>序列名不得重复，否则直接退出。</li>
+      <li><strong>分类规则：</strong>若给出 <code>chromosome_names</code> 列表，则以列表为准；否则先用未锚定正则（如 <code>chrUn</code>、<code>contig</code>、<code>scaffold</code>）标记 <code>unplaced</code>，再用用户或内置染色体正则识别 <code>chromosome</code>（内置可识别 <code>chr01</code>、<code>Chr1</code>、<code>chr1A</code>、<code>LG04</code>、<code>1A</code> 等）。若没有任何染色体名，长度达到阈值的序列会升为 <code>principal_scaffold</code>；连长度门槛都达不到的小测试基因组，全部记为 <code>principal_scaffold</code>，保证流程能跑通。</li>
+      <li><strong>无注释：</strong>不提供 GFF 时继续运行，后续位点 <code>gene_region=no_annotation</code>。</li>
+      <li><strong>注释格式：</strong>默认寻找 <code>gene</code> / <code>ncRNA_gene</code> / <code>pseudogene</code>；若没有这些特征，自动回退到 <code>mRNA</code> / <code>transcript</code> / <code>CDS</code>。</li>
+      <li>统计软掩蔽（小写碱基）、N 碱基、GC 与 N50。gzip FASTA 无高效随机访问，会整份载入内存。</li>
+    </ul>
+  </div>
+  <details class="box"><summary><code>sequences.tsv</code> 列含义</summary>
+    <div class="inner cols">
+      <dt><code>sequence</code></dt><dd>序列名</dd>
+      <dt><code>length_bp</code></dt><dd>长度（bp）</dd>
+      <dt><code>category</code></dt><dd><code>chromosome</code> / <code>principal_scaffold</code> / <code>unplaced</code></dd>
+      <dt><code>N_bp</code>、<code>softmasked_bp</code>、<code>softmasked_fraction</code>、<code>GC_fraction</code>、<code>non_ACGTN_bp</code></dt><dd>组成统计</dd>
+    </div>
+  </details>
+  <div class="cmd" data-copy="pixi run python scripts/01_prepare_genome.py --config my_species.json"><button type="button" class="copy">复制</button><pre><code>pixi run python scripts/01_prepare_genome.py --config my_species.json</code></pre></div>
+</div>
+
+<!-- ===== 02 ===== -->
+<h2 class="sec-title" id="s02">阶段 02 · 识别或导入 SSR 位点</h2>
+<div class="card stage s02">
+  <div class="stage-head"><span class="badge">02_ssr</span><strong>scripts/02_find_ssrs.py</strong></div>
+  <p><strong>目标：</strong>得到全基因组 SSR 目录，并标注基因区、TE 重叠和软掩蔽，按染色体编号稳定的位点 ID。</p>
+  <div class="grid-2">
+    <div class="io in"><h4>📥 本阶段输入</h4>
+      <ul>
+        <li>阶段 01 的索引、分类、可选 BED</li>
+        <li>位点来源按优先级：<code>inputs.existing_ssr_table</code> → <code>inputs.existing_misa</code> → 内置扫描器</li>
+        <li><code>ssr.min_repeats</code>（默认 2 nt≥6，3–6 nt≥5）、<code>max_motif_length</code>（6）、<code>compound_gap</code>（100）、<code>exclude_mononucleotide</code>（默认 true）</li>
+        <li><code>project.marker_prefix</code>，缺省为 <code>SSR</code></li>
+      </ul>
+    </div>
+    <div class="io out"><h4>📤 本阶段输出</h4>
+      <ul>
+        <li><code>02_ssr/all_ssr_loci.tsv</code> 全部位点</li>
+        <li><code>ssr_statistics.json</code>（数量、perfect/compound、基因区、基序类别、密度）</li>
+        <li><code>_COMPLETE.json</code>（含 <code>scanner</code>：<code>built-in</code> / <code>imported_table</code> / <code>misa_import</code>）</li>
+      </ul>
+    </div>
+  </div>
+  <div class="io proc" style="margin-top:.85rem"><h4>⚙️ 内部处理</h4>
+    <ul>
+      <li>内置扫描器与常用 MISA 阈值一致：识别 2–6 nt 的 perfect SSR，间隔 ≤ <code>compound_gap</code> 的合并为复合位点；默认不做单核苷酸。</li>
+      <li>有基因区间时，<code>gene_region</code> 为 <code>genic</code> 或 <code>intergenic</code>；无注释则为 <code>no_annotation</code>。</li>
+      <li>ID 格式：<code>{prefix}_{chrom}_SSR{6 位序号}</code>，例如 <code>OsSSR_chr01_SSR000001</code>。若导入表已有 <code>ID</code> 则保留。</li>
+    </ul>
+  </div>
+  <details class="box"><summary><code>all_ssr_loci.tsv</code> 列含义</summary>
+    <div class="inner cols">
+      <dt><code>ID</code>、<code>chrom</code>、<code>start_1based</code>、<code>end_1based</code></dt><dd>位点坐标（1-based，闭区间）</dd>
+      <dt><code>type</code></dt><dd>perfect 以 <code>p</code> 开头，compound 以 <code>c</code> 开头</dd>
+      <dt><code>SSR</code>、<code>motif</code>、<code>canonical_motif</code>、<code>motif_length</code>、<code>repeats</code>、<code>size_bp</code>、<code>components</code></dt><dd>基序与重复结构</dd>
+      <dt><code>gene_region</code></dt><dd><code>genic</code> / <code>intergenic</code> / <code>no_annotation</code></dd>
+      <dt><code>te_overlap</code>、<code>te_overlap_bp</code>、<code>softmasked_bp</code>、<code>softmasked_overlap</code></dt><dd>与 TE、软掩蔽的重叠</dd>
+    </div>
+  </details>
+  <div class="cmd" data-copy="pixi run python scripts/02_find_ssrs.py --config my_species.json"><button type="button" class="copy">复制</button><pre><code>pixi run python scripts/02_find_ssrs.py --config my_species.json</code></pre></div>
+</div>
+
+<!-- ===== 03 ===== -->
+<h2 class="sec-title" id="s03">阶段 03 · 预筛并分层抽样</h2>
+<div class="card stage s03">
+  <div class="stage-head"><span class="badge">03_sample</span><strong>scripts/03_filter_and_sample.py</strong></div>
+  <p><strong>目标：</strong>从全部位点中去掉不适合设计引物的记录，再按染色体/主 scaffold 物理分箱抽样，使后续设计规模可控、空间分布均匀，并偏好三/四核苷酸与基因区。</p>
+  <div class="grid-2">
+    <div class="io in"><h4>📥 本阶段输入</h4>
+      <ul>
+        <li><code>02_ssr/all_ssr_loci.tsv</code>（必需）</li>
+        <li>阶段 01 的序列长度、分类、可选 TE 区间</li>
+        <li><code>filter.*</code> 与 <code>sample.*</code></li>
+      </ul>
+    </div>
+    <div class="io out"><h4>📤 本阶段输出</h4>
+      <ul>
+        <li><code>prefilter_passed.tsv</code> 通过预筛的全部位点</li>
+        <li><code>sampled_loci.tsv</code> 抽中、送去设计的位点</li>
+        <li><code>sample_summary.json</code>（过滤计数、抽中数量、基因区比例）</li>
+        <li><code>_COMPLETE.json</code></li>
+      </ul>
+    </div>
+  </div>
+  <div class="io proc" style="margin-top:.85rem"><h4>⚙️ 内部处理</h4>
+    <ul>
+      <li><strong>预筛（默认）：</strong>只要 perfect（<code>type</code> 以 <code>p</code> 开头）；基序长度在 <code>allowed_motif_lengths</code> 内；重复次数 ≥ <code>design_min_repeats</code>；两侧各 <code>flank_bp</code>（默认 150 bp）不越界、不含非 ACGT（若 <code>exclude_flank_N</code>）；侧翼 3-mer 多样性 ≥ 18、最长同聚物 ≤ 8；可选排除侧翼软掩蔽、TE 和其他 SSR。</li>
+      <li><strong>分箱：</strong>染色体或 <code>principal_scaffold</code> 默认 100 箱（<code>bins_per_chromosome</code>），未锚定默认 1 箱；每箱最多 <code>max_per_bin</code>（8）条。</li>
+      <li><strong>排序偏好：</strong>先 <code>prefer_motif_lengths</code>（默认 3、4 nt），再基因区，再重复次数高、侧翼更复杂。超过 <code>target_loci</code> 时先保证每箱至少 1 条，再用同一排序补齐。</li>
+      <li><code>genic_target_fraction</code>（默认 0.55）会写入 <code>sample_summary.json</code>，代码用排序偏好基因区，而不是按该比例做硬性配额。</li>
+    </ul>
+  </div>
+  <div class="cmd" data-copy="pixi run python scripts/03_filter_and_sample.py --config my_species.json"><button type="button" class="copy">复制</button><pre><code>pixi run python scripts/03_filter_and_sample.py --config my_species.json</code></pre></div>
+</div>
+
+<!-- ===== 04 ===== -->
+<h2 class="sec-title" id="s04">阶段 04 · Primer3 多候选引物设计</h2>
+<div class="card stage s04">
+  <div class="stage-head"><span class="badge">04_design</span><strong>scripts/04_design_primers.py</strong></div>
+  <p><strong>目标：</strong>对抽样位点设计引物，每位点最多返回 <code>primers.num_return</code> 对（默认 5），通过本地质控后再挑最多 <code>max_pairs_per_locus_for_specificity</code> 对（默认 2）送去特异性检查。</p>
+  <div class="grid-2">
+    <div class="io in"><h4>📥 本阶段输入</h4>
+      <ul>
+        <li><code>03_sample/sampled_loci.tsv</code>（必需）</li>
+        <li>基因组 FASTA 与 01 的 <code>.fai</code></li>
+        <li><code>primers.*</code> 与 <code>filter.flank_bp</code></li>
+        <li><code>project.threads</code>：大于 1 时用进程池并行设计</li>
+      </ul>
+    </div>
+    <div class="io out"><h4>📤 本阶段输出</h4>
+      <ul>
+        <li><code>primer3_parameters.json</code> 实际传给 Primer3 的参数</li>
+        <li><code>designed_all_pairs.tsv</code> 全部通过本地质控的引物对</li>
+        <li><code>designed_for_specificity.tsv</code> 送检子集（含 <code>sent_to_specificity=1</code>）</li>
+        <li><code>specificity_pairs.tsv</code>：无表头，三列 <code>pair_ID</code>、<code>forward_5to3</code>、<code>reverse_5to3</code></li>
+        <li><code>design_failed.tsv</code>（<code>ID</code>、<code>left_explain</code>、<code>right_explain</code>、<code>pair_explain</code>）</li>
+        <li><code>design_summary.json</code>、<code>_COMPLETE.json</code></li>
+      </ul>
+    </div>
+  </div>
+  <div class="io proc" style="margin-top:.85rem"><h4>⚙️ 内部处理与默认阈值</h4>
+    <ul>
+      <li>引物长度 18–24 nt（最优 20）；Tm 57–62 °C（最优 60），<code>tm_diff_max</code> 默认 1.0 °C；GC 40–60%；产物 130–280 bp；<code>max_poly_x=4</code>。</li>
+      <li>发夹 / 二聚体 Tm 上限默认 35 °C（<code>max_hairpin_th</code> / <code>max_dimer_th</code>）。</li>
+      <li>默认打开 <code>lowercase_masking</code>：引物不得落在小写（软掩蔽）碱基上。<code>require_3prime_gc</code> 默认关闭。</li>
+      <li>配对 ID 为 <code>{位点ID}_P{序号}</code>，如 <code>SSR_chr01_SSR000001_P0</code>。</li>
+      <li>若没有任何一对设计成功，会写出 <code>design_failed.tsv</code> 后退出。</li>
+    </ul>
+  </div>
+  <details class="box"><summary>设计成功表的关键列</summary>
+    <div class="inner cols">
+      <dt><code>pair_ID</code>、<code>pair_index</code></dt><dd>引物对编号</dd>
+      <dt><code>forward_5to3</code>、<code>reverse_5to3</code></dt><dd>引物序列（5′→3′，reverse 已是合成方向）</dd>
+      <dt><code>forward_Tm</code>、<code>reverse_Tm</code>、<code>tm_diff</code>、<code>forward_GC_percent</code>、<code>reverse_GC_percent</code></dt><dd>Primer3 给出的 Tm 与 GC</dd>
+      <dt><code>product_bp</code>、<code>amplicon_start_1based</code>、<code>amplicon_end_1based</code>、<code>predicted_amplicon_5to3</code></dt><dd>产物坐标与序列（阶段 06 评分必需 <code>predicted_amplicon_5to3</code>）</dd>
+      <dt><code>local_hairpin_max_Tm</code>、<code>local_dimer_max_Tm</code>、<code>extra_ssr_in_amplicon</code>、<code>pair_penalty</code></dt><dd>本地质控与 Primer3 罚分</dd>
+    </div>
+  </details>
+  <div class="cmd" data-copy="pixi run python scripts/04_design_primers.py --config my_species.json"><button type="button" class="copy">复制</button><pre><code>pixi run python scripts/04_design_primers.py --config my_species.json</code></pre></div>
+</div>
+
+<!-- ===== 05 ===== -->
+<h2 class="sec-title" id="s05">阶段 05 · 全基因组特异性检查</h2>
+<div class="card stage s05">
+  <div class="stage-head"><span class="badge">05_specificity</span><strong>scripts/05_check_specificity.py</strong></div>
+  <p><strong>目标：</strong>在全基因组范围内做电子 PCR，只保留“恰好扩增到设计位点、且全基因组只有一个产物位点”的引物对。</p>
+  <div class="grid-2">
+    <div class="io in"><h4>📥 本阶段输入</h4>
+      <ul>
+        <li><code>04_design/designed_for_specificity.tsv</code>（必需）</li>
+        <li>MFEprimer 路径还会用到 <code>04_design/specificity_pairs.tsv</code></li>
+        <li>基因组与 01 的分类、长度</li>
+        <li><code>specificity.*</code> 与 <code>slurm.*</code></li>
+      </ul>
+    </div>
+    <div class="io out"><h4>📤 本阶段输出</h4>
+      <ul>
+        <li><code>group_manifest.tsv</code>、<code>group_plan.json</code>：索引分组方案</li>
+        <li><code>specificity_audit.tsv</code>：每对的通过/失败原因</li>
+        <li><code>final_specific_primers.tsv</code>：<code>specificity=PASS</code> 的子集</li>
+        <li><code>specificity_summary.json</code>、<code>_COMPLETE.json</code></li>
+        <li>本地 MFEprimer：<code>groups/&lt;group_id&gt;/group_counts.tsv</code></li>
+        <li>若走 Slurm 待提交路径：<code>run_mfe_array.sbatch</code>、<code>slurm_pending.json</code>、<code>pending.json</code>（此时<strong>不写</strong> <code>_COMPLETE.json</code>）</li>
+      </ul>
+    </div>
+  </div>
+  <div class="io proc" style="margin-top:.85rem"><h4>⚙️ 方法选择与大小基因组分叉</h4>
+    <ul>
+      <li><code>specificity.method</code>：
+        <ul>
+          <li><code>auto</code>（默认）：若能在 PATH 或 <code>mfeprimer_exe</code> 找到 MFEprimer，则用 <code>mfeprimer</code>，否则用 <code>builtin</code>。</li>
+          <li><code>builtin</code>：内置电子 PCR（默认允许 0 个错配，3′ 端要求连续 2 个碱基精确匹配；产物窗口 50–1000 bp）。可对引物 3′ 端做 13-mer 种子计数（<code>kmer_prescreen</code>）。</li>
+          <li><code>mfeprimer</code>：调用 MFEprimer；找不到可执行文件会退出并提示改用 <code>builtin</code> / <code>auto</code>，或指定 <code>specificity.mfeprimer_exe</code>。</li>
+          <li><code>skip</code> 或 <code>none</code>：跳过检查，审计表中 <code>specificity=SKIPPED</code>，不写 <code>final_specific_primers.tsv</code>。</li>
+        </ul>
+      </li>
+      <li><strong>索引分组（从不写死组数）：</strong>基因组总长 &lt; <code>small_genome_threshold_bp</code>（默认 1 Gb）时，策略为 <code>single_index_small_genome</code>，一组包含全部序列，<code>group_id=all</code>。达到或超过阈值时，按长度降序做 first-fit 装箱，每组不超过 <code>max_group_bp</code>（默认 700 Mb），策略为 <code>binpack_large_genome</code>，组名为 <code>group01</code>、<code>group02</code>……单条超长序列独占一组。</li>
+      <li><strong>通过标准：</strong>全基因组产物位点数 <code>unique_loci==1</code>，且包含精确目标位点（<code>exact_target&gt;=1</code>，内置方法中记为恰好命中设计坐标）。否则 <code>specificity=FAIL</code>，失败原因多为 <code>multiple_or_zero_amplicon_loci</code>、<code>product_not_exact_target</code> 或内置路径的 <code>target_missing_or_mismatch</code>。</li>
+      <li><strong>本地 vs Slurm：</strong>方法为 <code>mfeprimer</code> 且 <code>slurm.enabled</code> 或 <code>specificity.submit_slurm</code> 为真时，只生成 <code>run_mfe_array.sbatch</code>（分区、账户、CPU、内存、时间、数组长度 = 组数，均来自配置），然后返回待提交状态。默认模板里通用/水稻示例关闭 Slurm；黑麦冬级模板将 <code>slurm.enabled</code> 设为 <code>true</code>。</li>
+    </ul>
+  </div>
+  <div class="warn">生成的 sbatch 目前会调用 <code>scripts/05_check_specificity.py --group-index $SLURM_ARRAY_TASK_ID</code>，但该阶段脚本<strong>还没有实现</strong> <code>--group-index</code> 参数；<code>pending.json</code> 备注里提到的 <code>--merge-only</code> 同样不是现有命令行接口。集群提交前请先确认脚本，或把 <code>slurm.enabled</code> 设为 <code>false</code>，在本机按组循环运行 MFEprimer（这是当前已经接通的路径）。重新运行一个不完整的 <code>05_specificity/</code> 目录需要 <code>--force</code> 或更换输出目录。</div>
+  <details class="box"><summary>审计表新增的关键列</summary>
+    <div class="inner cols">
+      <dt><code>unique_loci</code></dt><dd>全基因组（或各组合计）预测产物位点数</dd>
+      <dt><code>exact_target</code></dt><dd>是否命中设计的目标坐标</dd>
+      <dt><code>forward_seed_hits</code>、<code>reverse_seed_hits</code></dt><dd>引物 3′ 端 k-mer 在基因组中的命中数（若启用预筛）</dd>
+      <dt><code>specificity</code></dt><dd><code>PASS</code> / <code>FAIL</code> / <code>SKIPPED</code></dd>
+      <dt><code>failure_reason</code></dt><dd>失败或跳过原因；通过时为 <code>none</code></dd>
+    </div>
+  </details>
+  <div class="cmd" data-copy="pixi run python scripts/05_check_specificity.py --config my_species.json"><button type="button" class="copy">复制</button><pre><code>pixi run python scripts/05_check_specificity.py --config my_species.json</code></pre></div>
+</div>
+
+<!-- ===== 06 ===== -->
+<h2 class="sec-title" id="s06">阶段 06 · 评分、去重叠并选板</h2>
+<div class="card stage s06">
+  <div class="stage-head"><span class="badge">06_panels</span><strong>scripts/06_score_and_select.py</strong></div>
+  <p><strong>目标：</strong>用统一公式给每对引物打分，在唯一位点集合上按最小间距去重叠，输出严格金标准、平衡实用版和 96 孔排板，并用 <code>validation.json</code> 做机读校验。</p>
+  <div class="grid-2">
+    <div class="io in"><h4>📥 本阶段输入</h4>
+      <ul>
+        <li>默认依次寻找：<code>05_specificity/final_specific_primers.tsv</code> → <code>specificity_audit.tsv</code> → <code>04_design/designed_for_specificity.tsv</code> → <code>designed_all_pairs.tsv</code></li>
+        <li>或 <code>--primers</code> 指向已有 TSV（只读）；表中必须有 <code>predicted_amplicon_5to3</code></li>
+        <li>若存在，会读取 <code>01_prepare/classification.json</code> 与 <code>genome_stats.json</code> 以确定“已锚定单位”和自动间距</li>
+        <li><code>score.*</code>：<code>min_spacing_bp</code>、<code>tier2_limit</code>（默认 200）、<code>panel_96</code>（默认 96）、<code>custom_panel_size</code>、<code>gene_bonus</code>（默认 2.0）、<code>require_unique_locus</code>（默认 true）、<code>include_unplaced_in_panel</code>（默认 false）</li>
+      </ul>
+    </div>
+    <div class="io out"><h4>📤 本阶段输出</h4>
+      <ul>
+        <li><code>all_scored.tsv</code> 全部评分结果</li>
+        <li><code>unique_scored.tsv</code> 唯一位点集合（默认要求 <code>unique_loci==1</code> 且 <code>exact_target==1</code>；若特异性被跳过且这些列为空，则全部进入该集合）</li>
+        <li><code>panel_tier1_strict.tsv</code> 严格金标准（数量随合格位点与间距而定，不强制凑满）</li>
+        <li><code>panel_tier2_balanced.tsv</code> 实用平衡版（默认最多 200 对，文件名就是这个，<strong>不是</strong> <code>panel_tier2_balanced_200.tsv</code>）</li>
+        <li><code>panel_96well_ready.tsv</code> 96 孔排板</li>
+        <li>若设置了 <code>custom_panel_size</code>：另写 <code>panel_custom.tsv</code></li>
+        <li><code>validation.json</code>、<code>_COMPLETE.json</code></li>
+      </ul>
+    </div>
+  </div>
+  <div class="io proc" style="margin-top:.85rem"><h4>⚙️ 评分、门槛与选板逻辑</h4>
+    <ul>
+      <li><strong>公式：</strong><code>score = 100 − Σpenalty + gene_bonus</code>，再截断到 0–100。基因区默认 +2 分，只加分不加硬过滤。不再使用 5-mer 背景频率。</li>
+      <li>罚分项包括：13-mer 种子命中（若有）、Tm 差与偏离 60 °C、GC、发夹、二聚体、3′ 端稳定性、引物低复杂度、产物长度、扩增子内额外 SSR、基序 stutter 风险和重复次数。</li>
+      <li><code>pass_tier1_quality</code> 要求：位于已锚定序列；ΔTm ≤ 1 °C；产物 ≥ 120 且 ≤ 300 bp；发夹 Tm ≤ 35 °C；二聚体 Tm ≤ 30 °C；无极端 3′ 端；引物同聚物 &lt; 5；目标 SSR 与扩增子一致；重复次数门槛为二核苷酸 ≥10、三核苷酸 ≥7、四核苷酸 ≥5（且基序只能是 2/3/4 nt）。</li>
+      <li><code>pass_practical_quality</code> 略宽：发夹 ≤ 40 °C、二聚体 ≤ 35 °C，且不使用上述更严的重复次数门槛。若没有任何一对通过实用门槛，选板会回退到整个唯一位点池。</li>
+      <li>默认不把 <code>unplaced</code> 序列纳入面板（<code>include_unplaced_in_panel=false</code>）。没有染色体名时，用阶段 01 的 <code>principal_scaffold</code> 作为覆盖单位。</li>
+      <li>选板使用贪心间距算法：先尽量覆盖每个单位，再按得分补齐，并禁止扩增子重叠或间距小于 <code>min_spacing_bp</code>。</li>
+      <li>96 孔板按染色体/单位配额抽取，再按坐标排序，写入 <code>well</code>：列优先，A1、B1…H1、A2…H12。</li>
+    </ul>
+  </div>
+  <div class="cmd" data-copy="pixi run python scripts/06_score_and_select.py --config my_species.json
+# 只对已有引物表重新评分选板：
+pixi run run --config my_species.json --stages 06,07 --primers /path/to/primers.tsv --output /path/to/new_output"><button type="button" class="copy">复制</button><pre><code>pixi run python scripts/06_score_and_select.py --config my_species.json
+# 只对已有引物表重新评分选板：
+pixi run run --config my_species.json --stages 06,07 --primers /path/to/primers.tsv --output /path/to/new_output</code></pre></div>
+</div>
+
+<!-- ===== 07 ===== -->
+<h2 class="sec-title" id="s07">阶段 07 · 生成中文总结报告</h2>
+<div class="card stage s07">
+  <div class="stage-head"><span class="badge">07_report</span><strong>scripts/07_report.py</strong></div>
+  <p><strong>目标：</strong>把 01–06 的统计与校验汇总成一份可直接阅读的中文 Markdown 报告。此阶段<strong>不会</strong>因为已有 <code>_COMPLETE.json</code> 而跳过，每次都会重写。</p>
+  <div class="grid-2">
+    <div class="io in"><h4>📥 本阶段输入</h4>
+      <ul>
+        <li>各阶段目录中的 JSON 与面板统计（若缺失，报告中对应章节会变短）</li>
+        <li>配置里的项目名称、物种标签与输出路径</li>
+      </ul>
+    </div>
+    <div class="io out"><h4>📤 本阶段输出</h4>
+      <ul>
+        <li><code>&lt;output_dir&gt;/SUMMARY_REPORT.md</code>（主报告）</li>
+        <li><code>07_report/SUMMARY_REPORT.md</code>（相同内容的副本）</li>
+        <li><code>07_report/_COMPLETE.json</code></li>
+      </ul>
+    </div>
+  </div>
+  <p>报告固定包含八节：参考基因组质控、SSR 识别、预筛与分层抽样、引物设计、全基因组特异性、评分与选板、主要输出文件、湿实验建议。</p>
+  <div class="cmd" data-copy="pixi run python scripts/07_report.py --config my_species.json"><button type="button" class="copy">复制</button><pre><code>pixi run python scripts/07_report.py --config my_species.json</code></pre></div>
+</div>
+
+<!-- ===== wetlab ===== -->
+<h2 class="sec-title" id="wetlab">选板与湿实验衔接</h2>
+<div class="card">
+  <h3>先看哪一张表</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>文件</th><th>定位</th><th>怎么用</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><code>06_panels/panel_96well_ready.tsv</code></td>
+          <td>第一轮 PCR 推荐起点</td>
+          <td>已按 96 孔排好 <code>well</code>（A1–H12）。下单时使用 <code>forward_5to3</code> 与 <code>reverse_5to3</code>，并带上 <code>ID</code>、<code>chrom</code>、<code>product_bp</code>。实际对数以表中行数及 <code>validation.json</code> 的 <code>panel96.n</code> 为准，不一定凑满 96。</td>
+        </tr>
+        <tr>
+          <td><code>06_panels/panel_tier1_strict.tsv</code></td>
+          <td>最严格金标准</td>
+          <td>全部通过 <code>pass_tier1_quality</code>，并满足最小间距、无扩增子重叠。数量可能较少，染色体覆盖也不强制凑齐，适合作为高质量核心标记。</td>
+        </tr>
+        <tr>
+          <td><code>06_panels/panel_tier2_balanced.tsv</code></td>
+          <td>实用平衡版</td>
+          <td>从实用门槛池中选出、默认上限 200 对（由 <code>score.tier2_limit</code> 控制）。适合扩大筛选。请注意文件名是 <code>panel_tier2_balanced.tsv</code>。</td>
+        </tr>
+        <tr>
+          <td><code>06_panels/validation.json</code></td>
+          <td>机读校验</td>
+          <td>先看顶层 <code>ok</code>。各面板块含 <code>n</code>、<code>issues</code>、<code>spacing</code>（是否重叠、最小间距、是否缺少覆盖单位）。96 孔块还有 <code>meta</code>（配额与各染色体最终条数）。合成前若 <code>ok</code> 为 false，先读 <code>issues</code>。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>下单合成时建议带走的列</h3>
+  <p>最少需要：<code>ID</code>（或 <code>pair_ID</code>）、<code>well</code>（仅 96 孔表）、<code>forward_5to3</code>、<code>reverse_5to3</code>、<code>re_forward_Tm</code> / <code>re_reverse_Tm</code>（或设计阶段的 Tm）、<code>product_bp</code>、<code>chrom</code>、<code>motif</code>、<code>repeats</code>。<code>panel_96well_ready.tsv</code> 还包含 <code>score</code>、<code>tm_diff</code>、<code>max_hairpin_Tm</code>、<code>rank</code>、<code>unique_loci</code>、<code>exact_target</code>、<code>gene_region</code>。</p>
+  <div class="tip">
+    <strong>湿实验建议（与报告第 8 节一致）：</strong>优先用 96 孔面板做第一轮 PCR，并带空白对照；13-mer 种子命中偏高的位点务必加阴性对照。在目标种质或群体中验证扩增与多态性，计算 PIC、Ho、He。二核苷酸在毛细管电泳中可能出现 stutter，解释时需谨慎。本流程给出的是电子设计与全基因组电子 PCR 结果，不能替代湿实验确认。
+  </div>
+</div>
+
+<!-- ===== FAQ ===== -->
+<h2 class="sec-title" id="faq">常见问题与排错</h2>
+<div class="card">
+  <details class="box" open><summary>没有 GFF3 / 只有 scaffold 组装怎么办？</summary>
+    <div class="inner">
+      <p>把 <code>inputs.gff</code> 设为 <code>null</code> 即可继续跑，位点会标记 <code>gene_region=no_annotation</code>，基因区加分不会生效。没有染色体名时，阶段 01 会把足够长的序列标为 <code>principal_scaffold</code>，选板按这些单位均衡分配，而不会因为“不是染色体级组装”而退出。</p>
+    </div>
+  </details>
+  <details class="box"><summary>没有安装 MFEprimer？</summary>
+    <div class="inner">
+      <p>保持 <code>specificity.method=auto</code>，流程会自动改用内置电子 PCR；也可以显式设为 <code>builtin</code>。内置方法适合小基因组和测试，其错配/Tm 模型与 MFEprimer 并不等同。若一定要用 MFEprimer，在 <code>specificity.mfeprimer_exe</code> 中给出可执行文件路径。</p>
+    </div>
+  </details>
+  <details class="box"><summary>大基因组内存占用或分组太多？</summary>
+    <div class="inner">
+      <p>请先把 gzip FASTA 解压再建 <code>.fai</code>。达到 1 Gb 阈值后会按 <code>max_group_bp</code>（默认 700 Mb）动态装箱，组数随基因组变化，不是固定的 19 组。本机逐组运行可比一次索引整条基因组更省内存；需要集群时再打开 <code>slurm.enabled</code>，并先确认数组脚本与当前 CLI 是否匹配（见阶段 05 的说明）。</p>
+    </div>
+  </details>
+  <details class="box"><summary>如何恢复或重跑某一阶段？</summary>
+    <div class="inner">
+      <p>已成功的阶段（有 <code>_COMPLETE.json</code>）会被跳过。要重跑，给 <code>run_pipeline.py</code> 或相应阶段脚本加上 <code>--force</code>，或用 <code>--output</code> / 修改 <code>project.output_dir</code> 换一个新目录。如果阶段目录已经存在但没有 <code>_COMPLETE.json</code>（中途失败或 05 处于待提交状态），默认会拒绝覆盖，必须加 <code>--force</code> 或换目录。阶段 07 每次都会重写报告，不必强制。</p>
+    </div>
+  </details>
+  <details class="box"><summary>提示找不到 FASTA / GFF，或没有设计成功的引物？</summary>
+    <div class="inner">
+      <p>输入路径相对配置文件所在目录解析，请检查 <code>inputs.*</code> 是否写对。引物全部失败时，查看 <code>04_design/design_failed.tsv</code> 的 explain 字段；可适当放宽 <code>filter.design_min_repeats</code> 或侧翼复杂度阈值，并检查软掩蔽是否把侧翼几乎全部掩住。</p>
+    </div>
+  </details>
+  <details class="box"><summary>选板数量不足 96，或想只用已有引物表？</summary>
+    <div class="inner">
+      <p>唯一位点或间距限制下可能凑不满 96，以 <code>validation.json</code> 中的实际 <code>n</code> 为准。对已有引物表重新评分：</p>
+      <div class="cmd" data-copy="pixi run run --config configs/example_general_plant.json --stages 06,07 --primers /path/to/primers.tsv --output /path/to/new_output"><button type="button" class="copy">复制</button><pre><code>pixi run run --config configs/example_general_plant.json --stages 06,07 --primers /path/to/primers.tsv --output /path/to/new_output</code></pre></div>
+    </div>
+  </details>
+  <details class="box"><summary>自检命令</summary>
+    <div class="inner">
+      <div class="cmd" data-copy="pixi run test
+pixi run python tests/test_pipeline.py --skip-smoke --real-top500 /path/to/top500_primers.tsv --real-output tests/out_real_check"><button type="button" class="copy">复制</button><pre><code>pixi run test
+pixi run python tests/test_pipeline.py --skip-smoke --real-top500 /path/to/top500_primers.tsv --real-output tests/out_real_check</code></pre></div>
+    </div>
+  </details>
+</div>
+
+<footer class="page">
+  本指南描述的是 <code>zhongpengliu/plant-ssr-pipeline-pixi</code> 仓库中的实际接口。环境安装与运行命令以 pixi 为准（<code>pixi install</code>、<code>pixi run test</code>、<code>pixi run run --config ...</code>）。单文件、无外部依赖，可用浏览器直接打开；若启用 GitHub Pages（Source 选 <code>main</code> 分支的 <code>/docs</code> 目录），在线地址为仓库 Pages 站点下的 <code>usage_guide.html</code>。
+</footer>
+
+</div>
+</main>
+</div>
+<script>
+(function () {
+  const nav = document.getElementById("nav");
+  const links = nav ? Array.from(nav.querySelectorAll("a[href^='#']")) : [];
+  const map = links.map(function (a) {
+    return [a, document.querySelector(a.getAttribute("href"))];
+  }).filter(function (x) { return x[1]; });
+  function setActive() {
+    let current = map[0] && map[0][0];
+    map.forEach(function (pair) {
+      if (pair[1].getBoundingClientRect().top <= 140) current = pair[0];
+    });
+    links.forEach(function (a) { a.classList.toggle("active", a === current); });
+  }
+  function jumpToTarget() {
+    var id = (location.hash || "").replace(/^#/, "") || new URLSearchParams(location.search).get("shot");
+    if (!id) return;
+    var el = document.getElementById(id);
+    if (el) el.scrollIntoView();
+    setActive();
+  }
+  window.addEventListener("scroll", setActive, { passive: true });
+  window.addEventListener("load", jumpToTarget);
+  setActive();
+  jumpToTarget();
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target.closest(".copy");
+    if (!btn) return;
+    const box = btn.closest("[data-copy]");
+    const text = box ? box.getAttribute("data-copy") : "";
+    const done = function () {
+      const old = btn.textContent;
+      btn.textContent = "已复制";
+      btn.classList.add("done");
+      setTimeout(function () { btn.textContent = old; btn.classList.remove("done"); }, 1500);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () {
+        const ta = document.createElement("textarea");
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta); done();
+      });
+    } else { done(); }
+  });
+})();
+</script>
+</body>
+</html>

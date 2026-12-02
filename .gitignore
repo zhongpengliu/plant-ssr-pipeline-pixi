@@ -1,0 +1,14 @@
+# pixi
+.pixi/
+
+# python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# tests and local outputs
+tests/out_*/
+*.log
+.DS_Store

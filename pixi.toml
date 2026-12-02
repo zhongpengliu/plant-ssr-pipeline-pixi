@@ -1,0 +1,29 @@
+[workspace]
+name = "plant-ssr-pipeline-pixi"
+version = "0.1.0"
+description = "Pixi-first plant genome-wide SSR marker development pipeline"
+authors = ["zhongpengliu <zhongpengliu@users.noreply.github.com>"]
+channels = ["conda-forge", "bioconda"]
+platforms = ["osx-arm64", "osx-64", "linux-64"]
+license = "MIT"
+
+[dependencies]
+python = ">=3.10,<3.13"
+
+[pypi-dependencies]
+primer3-py = ">=2.0.0"
+
+[tasks]
+test = "python tests/test_pipeline.py"
+run = "python run_pipeline.py"
+smoke = "python tests/test_pipeline.py"
+
+# Optional bioinformatics tools. The default environment stays lightweight
+# (Python + primer3-py only). Install them with: pixi install -e full
+[feature.bio.dependencies]
+blast = "*"
+bedtools = "*"
+
+[environments]
+default = { features = [], solve-group = "default" }
+full = { features = ["bio"], solve-group = "default" }
